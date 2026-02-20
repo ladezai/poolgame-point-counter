@@ -122,25 +122,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkGameEnd() {
         val totalCount = (player1Sequence + player2Sequence).length
-        if (totalCount == TOTAL_BALLS) {
+        // Checks only in case the game is still on.
+        if (totalCount <= TOTAL_BALLS) {
             val winner = determineWinner(player1Sequence, player2Sequence)
-            triggerCelebration(winner)
+            if (winner != 0) {
+                triggerCelebration(winner)
+            }
         }
     }
 
     /**
      * YOUR WINNING CONDITION FUNCTION
      */
-    private fun determineWinner(p1: String, p2: String): String {
+    private fun determineWinner(p1: String, p2: String): Int {
+        // s = [[0,1,0],[0,0,1],[0,0,0]]
+        // S = s^t
+        // ssS = 0
+
+        // check busts: namely if sss, sSs, SSs
+        val is_p1_bust = p1.contains("sss")
+                    .or(p1.contains("SSS"))
+                    .or(p1.contains(""));
+        if (is_p1_bust) {
+            return 2 // "Player 2 Wins!"
+        }
+
+        val is_p2_bust = p1.contains("sss")
+            .or(p1.contains("SSS"))
+            .or(p1.contains(""));
+        if (is_p2_bust) {
+            return 1 //"Player 1 Wins!"
+        }
+
+        return 0;
+        // Greatest entropy sequence wins, otherwise it is a draw
+
         // Logic to be defined by user
         // Example: whoever has more Solids wins
         val p1Solids = p1.count { it == 'S' }
         val p2Solids = p2.count { it == 'S' }
-        return if (p1Solids > p2Solids) "Player 1 Wins!" else "Player 2 Wins!"
+        // return if (p1Solids > p2Solids) "Player 1 Wins!" else "Player 2 Wins!"
     }
 
-    private fun triggerCelebration(message: String) {
-        tvSequence.text = message
+    private fun triggerCelebration(player_id: Int) {
+        tvSequence.text = "Player ${player_id} Wins!"
 
         // Simple scale and alpha animation for the sequence text as a celebration
         tvSequence.animate()
