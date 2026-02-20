@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base application theme using Material 3 -->
+    <style name="Theme.Weird8PoolGame" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Primary brand color (Pastel Brown/Reddish) -->
+        <item name="colorPrimary">#8D6E63</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+
+        <!-- Secondary brand color -->
+        <item name="colorSecondary">#D7CCC8</item>
+        <item name="colorOnSecondary">#3E2723</item>
+
+        <!-- Status bar color -->
+        <item name="android:statusBarColor">#C8E6C9</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Background color (Pastel Green) -->
+        <item name="android:windowBackground">#E8F5E9</item>
+    </style>
+</resources>
