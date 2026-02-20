@@ -1,20 +1,12 @@
 package com.example.weird8poolgame
 
 import android.os.Bundle
+import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.tabs.TabLayout
-
-// Logic class to hold player data
-data class PlayerState(
-    val name: String,
-    val sequence: String = ""
-) {
-    val solidCount: Int get() = sequence.count { it == 'S' }
-    val stripeCount: Int get() = sequence.count { it == 's' }
-    val totalCount: Int get() = sequence.length
-}
 
 class MainActivity : AppCompatActivity() {
 
@@ -27,11 +19,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAddStripe: Button
     private lateinit var btnReset: Button
     private lateinit var btnUndo: Button
+    private lateinit var celebrationOverlay: View
 
     // Game State
-    private var player1 = PlayerState("Player 1")
-    private var player2 = PlayerState("Player 2")
+    private var player1Sequence = ""
+    private var player2Sequence = ""
     private var currentPlayerIndex = 0 // 0 for Player 1, 1 for Player 2
+
+    // Shared Pool Constants
+    private val MAX_SOLIDS = 8
+    private val MAX_STRIPES = 7
+    private val TOTAL_BALLS = MAX_SOLIDS + MAX_STRIPES
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,10 +49,12 @@ class MainActivity : AppCompatActivity() {
         btnAddStripe = findViewById(R.id.btnAddStripe)
         btnReset = findViewById(R.id.btnReset)
         btnUndo = findViewById(R.id.btnUndo)
+
+        // Assuming you add a view for animation in your XML or use the root
+        celebrationOverlay = findViewById(android.R.id.content)
     }
 
     private fun setupListeners() {
-        // Tab Switching
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 currentPlayerIndex = tab?.position ?: 0
@@ -64,75 +64,98 @@ class MainActivity : AppCompatActivity() {
             override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
 
-        // Add Solid
-        btnAddSolid.setOnClickListener {
-            addBall('S')
-        }
-
-        // Add Stripe
-        btnAddStripe.setOnClickListener {
-            addBall('s')
-        }
-
-        // Undo
-        btnUndo.setOnClickListener {
-            undoLast()
-        }
-
-        // Reset
-        btnReset.setOnClickListener {
-            clearScore()
-        }
+        btnAddSolid.setOnClickListener { addBall('S') }
+        btnAddStripe.setOnClickListener { addBall('s') }
+        btnUndo.setOnClickListener { undoLast() }
+        btnReset.setOnClickListener { resetGame() }
     }
 
     private fun addBall(type: Char) {
-        val currentPlayer = if (currentPlayerIndex == 0) player1 else player2
+        val totalSolids = (player1Sequence + player2Sequence).count { it == 'S' }
+        val totalStripes = (player1Sequence + player2Sequence).count { it == 's' }
 
-        // Game Rules Validation
-        if (currentPlayer.totalCount >= 15) return
-        if (type == 'S' && currentPlayer.solidCount >= 8) return
-        if (type == 's' && currentPlayer.stripeCount >= 7) return
+        if (type == 'S' && totalSolids >= MAX_SOLIDS) return
+        if (type == 's' && totalStripes >= MAX_STRIPES) return
 
-        val newSequence = currentPlayer.sequence + type
-        updatePlayerState(newSequence)
+        if (currentPlayerIndex == 0) {
+            player1Sequence += type
+        } else {
+            player2Sequence += type
+        }
+
+        updateUI()
+        checkGameEnd()
     }
 
     private fun undoLast() {
-        val currentPlayer = if (currentPlayerIndex == 0) player1 else player2
-        if (currentPlayer.sequence.isNotEmpty()) {
-            val newSequence = currentPlayer.sequence.dropLast(1)
-            updatePlayerState(newSequence)
-        }
-    }
-
-    private fun clearScore() {
-        updatePlayerState("")
-    }
-
-    private fun updatePlayerState(newSequence: String) {
-        if (currentPlayerIndex == 0) {
-            player1 = player1.copy(sequence = newSequence)
-        } else {
-            player2 = player2.copy(sequence = newSequence)
+        if (currentPlayerIndex == 0 && player1Sequence.isNotEmpty()) {
+            player1Sequence = player1Sequence.dropLast(1)
+        } else if (currentPlayerIndex == 1 && player2Sequence.isNotEmpty()) {
+            player2Sequence = player2Sequence.dropLast(1)
         }
         updateUI()
     }
 
+    private fun resetGame() {
+        player1Sequence = ""
+        player2Sequence = ""
+        updateUI()
+    }
+
     private fun updateUI() {
-        val activePlayer = if (currentPlayerIndex == 0) player1 else player2
+        val combined = player1Sequence + player2Sequence
+        val remainingSolids = MAX_SOLIDS - combined.count { it == 'S' }
+        val remainingStripes = MAX_STRIPES - combined.count { it == 's' }
 
-        // Update Text
-        tvSolidsCount.text = "${activePlayer.solidCount}/8"
-        tvStripesCount.text = "${activePlayer.stripeCount}/7"
-        tvSequence.text = if (activePlayer.sequence.isEmpty()) "Start Game" else activePlayer.sequence
+        tvSolidsCount.text = "$remainingSolids Left"
+        tvStripesCount.text = "$remainingStripes Left"
 
-        // Update Button Logic (Enable/Disable based on rules)
-        val isFull = activePlayer.totalCount >= 15
-        btnAddSolid.isEnabled = !isFull && activePlayer.solidCount < 8
-        btnAddStripe.isEnabled = !isFull && activePlayer.stripeCount < 7
+        tvSequence.text = if (currentPlayerIndex == 0) {
+            if (player1Sequence.isEmpty()) "Start P1" else player1Sequence
+        } else {
+            if (player2Sequence.isEmpty()) "Start P2" else player2Sequence
+        }
 
-        // Visual feedback for disabled state
-        btnAddSolid.alpha = if (btnAddSolid.isEnabled) 1.0f else 0.5f
-        btnAddStripe.alpha = if (btnAddStripe.isEnabled) 1.0f else 0.5f
+        btnAddSolid.isEnabled = remainingSolids > 0
+        btnAddStripe.isEnabled = remainingStripes > 0
+    }
+
+    private fun checkGameEnd() {
+        val totalCount = (player1Sequence + player2Sequence).length
+        if (totalCount == TOTAL_BALLS) {
+            val winner = determineWinner(player1Sequence, player2Sequence)
+            triggerCelebration(winner)
+        }
+    }
+
+    /**
+     * YOUR WINNING CONDITION FUNCTION
+     */
+    private fun determineWinner(p1: String, p2: String): String {
+        // Logic to be defined by user
+        // Example: whoever has more Solids wins
+        val p1Solids = p1.count { it == 'S' }
+        val p2Solids = p2.count { it == 'S' }
+        return if (p1Solids > p2Solids) "Player 1 Wins!" else "Player 2 Wins!"
+    }
+
+    private fun triggerCelebration(message: String) {
+        tvSequence.text = message
+
+        // Simple scale and alpha animation for the sequence text as a celebration
+        tvSequence.animate()
+            .scaleX(1.5f)
+            .scaleY(1.5f)
+            .alpha(0.5f)
+            .setDuration(500)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+                tvSequence.animate()
+                    .scaleX(1.0f)
+                    .scaleY(1.0f)
+                    .alpha(1.0f)
+                    .setDuration(500)
+                    .start()
+            }.start()
     }
 }
