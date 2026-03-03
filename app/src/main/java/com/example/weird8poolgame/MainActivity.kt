@@ -123,9 +123,17 @@ class MainActivity : AppCompatActivity() {
     private fun checkGameEnd() {
         val totalCount = (player1Sequence + player2Sequence).length
         // Checks only in case the game is still on.
-        if (totalCount <= TOTAL_BALLS) {
+        if (totalCount < TOTAL_BALLS) {
             val winner = determineWinner(player1Sequence, player2Sequence)
             if (winner != 0) {
+                triggerCelebration(winner)
+            }
+        }
+        else if (totalCount == TOTAL_BALLS) {
+            val winner = determineWinner(player1Sequence, player2Sequence)
+            if (winner == 0) {
+                triggerDrawCelebration()
+            } else {
                 triggerCelebration(winner)
             }
         }
@@ -135,37 +143,86 @@ class MainActivity : AppCompatActivity() {
      * YOUR WINNING CONDITION FUNCTION
      */
     private fun determineWinner(p1: String, p2: String): Int {
-        // s = [[0,1,0],[0,0,1],[0,0,0]]
-        // S = s^t
-        // ssS = 0
-
         // check busts: namely if sss, sSs, SSs
-        val is_p1_bust = p1.contains("sss")
-                    .or(p1.contains("SSS"))
-                    .or(p1.contains(""));
+        val new_p1 = p1.replace("SsS", "S")
+            .replace("sSs", "s")
+        val is_p1_bust = new_p1.contains("sss")
+                    .or(new_p1.contains("SSS"))
         if (is_p1_bust) {
             return 2 // "Player 2 Wins!"
         }
 
-        val is_p2_bust = p1.contains("sss")
-            .or(p1.contains("SSS"))
-            .or(p1.contains(""));
+        // check busts: namely if sss, sSs, SSs
+        val new_p2 = p2.replace("SsS", "S")
+            .replace("sSs", "s")
+        val is_p2_bust = new_p2.contains("sss")
+            .or(new_p2.contains("SSS"))
         if (is_p2_bust) {
-            return 1 //"Player 1 Wins!"
+            return 1 // "Player 2 Wins!"
         }
 
-        return 0;
-        // Greatest entropy sequence wins, otherwise it is a draw
+        // In case we have completed the game, check what is the most alternating sequence.
+        if (p1.length + p2.length >= 15) {
+            var p1_score = 0
+            var prev_char: Char = ' '
+            for (c in p1) {
+                if (c == prev_char) {
+                    p1_score -= 1
+                }
+                else {
+                    p1_score += 1
+                }
+                prev_char = c
+            }
 
-        // Logic to be defined by user
-        // Example: whoever has more Solids wins
-        val p1Solids = p1.count { it == 'S' }
-        val p2Solids = p2.count { it == 'S' }
-        // return if (p1Solids > p2Solids) "Player 1 Wins!" else "Player 2 Wins!"
+            var p2_score = 0
+            prev_char = ' '
+            for (c in p2) {
+                if (c == prev_char) {
+                    p2_score -= 1
+                }
+                else {
+                    p2_score += 1
+                }
+                prev_char = c
+            }
+
+            if (p1_score > p2_score) {
+                return 1
+            }
+            else if (p1_score < p2_score) {
+                return 2
+            }
+            else {
+                return 0
+            }
+        } else {
+            return 0
+        }
     }
 
     private fun triggerCelebration(player_id: Int) {
         tvSequence.text = "Player ${player_id} Wins!"
+
+        // Simple scale and alpha animation for the sequence text as a celebration
+        tvSequence.animate()
+            .scaleX(1.5f)
+            .scaleY(1.5f)
+            .alpha(0.5f)
+            .setDuration(500)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+                tvSequence.animate()
+                    .scaleX(1.0f)
+                    .scaleY(1.0f)
+                    .alpha(1.0f)
+                    .setDuration(500)
+                    .start()
+            }.start()
+    }
+
+    private fun triggerDrawCelebration() {
+        tvSequence.text = "It's a Draw!"
 
         // Simple scale and alpha animation for the sequence text as a celebration
         tvSequence.animate()
